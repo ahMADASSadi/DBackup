@@ -77,6 +77,36 @@ export interface BackupPage {
   offset: number
 }
 
+export interface HealthCheck {
+  id: string
+  source_id: string
+  source_name?: string
+  status: 'ok' | 'failed'
+  latency_ms: number
+  error_summary?: string
+  trigger: 'manual' | 'schedule'
+  checked_at: string
+}
+
+export interface HealthCheckPage {
+  items: HealthCheck[]
+  total: number
+  limit: number
+  offset: number
+}
+
+export interface HealthCheckDay {
+  date: string
+  ok: number
+  failed: number
+}
+
+export interface HealthCheckSummary {
+  from: string
+  to: string
+  days: HealthCheckDay[]
+}
+
 export interface Dashboard {
   sources: number
   recent: Backup[]

@@ -17,6 +17,40 @@ func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
+func (h *Handler) ListHealthChecks(w http.ResponseWriter, r *http.Request) {
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+	page, err := h.HealthChecks.List(r.Context(), model.HealthCheckFilter{
+		SourceID: r.URL.Query().Get("source_id"),
+		Status:   r.URL.Query().Get("status"),
+		Limit:    limit,
+		Offset:   offset,
+	})
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, page)
+}
+
+func (h *Handler) HealthCheckSummary(w http.ResponseWriter, r *http.Request) {
+	summary, err := h.HealthChecks.Summary(r.Context(), r.URL.Query().Get("source_id"))
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, summary)
+}
+
+func (h *Handler) RunHealthChecks(w http.ResponseWriter, r *http.Request) {
+	items, err := h.HealthChecks.Run(r.Context(), model.TriggerManual)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
 func (h *Handler) Dashboard(w http.ResponseWriter, r *http.Request) {
 	view, err := h.Overview.Load(r.Context())
 	if err != nil {

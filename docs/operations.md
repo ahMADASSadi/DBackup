@@ -34,6 +34,8 @@ Stop writers, then replace the database file with the snapshot, or open the snap
 
 ## Interrupted jobs
 
+Enabled sources are pinged every four hours. Each result is stored as `ok` or `failed`. Use Health checks in the panel, or `POST /api/v1/healthchecks/run`, to run the same check immediately. Results older than 366 days are removed.
+
 On startup, backups and uploads left in `running` are marked `failed` and temporary files are deleted. Pending backups are picked up again once backup encryption is unlocked. Until an administrator logs in or unlocks the panel, new backups stay pending. Use Retry for a failed dump that has no file, and Retry upload for a completed file whose upload failed. A failed upload does not delete the local file.
 
 ## Retention

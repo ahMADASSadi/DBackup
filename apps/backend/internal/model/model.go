@@ -17,6 +17,9 @@ const (
 	TriggerManual   = "manual"
 	TriggerSchedule = "schedule"
 
+	HealthOK     = "ok"
+	HealthFailed = "failed"
+
 	ModeInterval = "interval"
 	ModeCron     = "cron"
 
@@ -166,6 +169,48 @@ type BackupPage struct {
 	Total  int      `json:"total"`
 	Limit  int      `json:"limit"`
 	Offset int      `json:"offset"`
+}
+
+// HealthCheck is one source connectivity result.
+type HealthCheck struct {
+	ID           string    `json:"id"`
+	SourceID     string    `json:"source_id"`
+	SourceName   string    `json:"source_name,omitempty"`
+	Status       string    `json:"status"`
+	LatencyMS    int       `json:"latency_ms"`
+	ErrorSummary string    `json:"error_summary,omitempty"`
+	Trigger      string    `json:"trigger"`
+	CheckedAt    time.Time `json:"checked_at"`
+}
+
+// HealthCheckFilter selects a page of health-check history.
+type HealthCheckFilter struct {
+	SourceID string
+	Status   string
+	Limit    int
+	Offset   int
+}
+
+// HealthCheckPage is a page of health-check history.
+type HealthCheckPage struct {
+	Items  []HealthCheck `json:"items"`
+	Total  int           `json:"total"`
+	Limit  int           `json:"limit"`
+	Offset int           `json:"offset"`
+}
+
+// HealthCheckDay is one UTC day of source connectivity results.
+type HealthCheckDay struct {
+	Date   string `json:"date"`
+	OK     int    `json:"ok"`
+	Failed int    `json:"failed"`
+}
+
+// HealthCheckSummary is a year of daily health-check totals.
+type HealthCheckSummary struct {
+	From string           `json:"from"`
+	To   string           `json:"to"`
+	Days []HealthCheckDay `json:"days"`
 }
 
 // EncryptedExt is the published suffix after gzip and encryption.

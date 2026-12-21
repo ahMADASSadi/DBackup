@@ -155,6 +155,99 @@ func TestAuthBackupAndSecretRedaction(t *testing.T) {
 	}
 }
 
+func TestHealthChecksRecordSuccessAndFailure(t *testing.T) {
+	application := newApp(t)
+	server := httptest.NewServer(application.Handler)
+	defer server.Close()
+	jar, _ := cookiejar.New(nil)
+	client := &http.Client{Jar: jar, Timeout: 10 * time.Second}
+
+	denied := do(t, client, http.MethodGet, server.URL+"/api/v1/healthchecks", "", nil)
+	if denied.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("healthchecks status %d", denied.StatusCode)
+	}
+
+	login := do(t, client, http.MethodPost, server.URL+"/api/v1/auth/login", "", map[string]string{"username": "admin", "password": "correct-horse-battery"})
+	if login.StatusCode != http.StatusOK {
+		t.Fatalf("login %d", login.StatusCode)
+	}
+	var session struct {
+		CSRF string `json:"csrf_token"`
+	}
+	decode(t, login, &session)
+
+	root := allowRootFromSettings(t, client, server.URL, session.CSRF)
+	dbFile := filepath.Join(root, "health.db")
+	writeSQLite(t, dbFile)
+	created := do(t, client, http.MethodPost, server.URL+"/api/v1/sources", session.CSRF, map[string]any{
+		"name": "Health source", "type": "sqlite", "enabled": true,
+		"config":   map[string]any{"path": dbFile},
+		"schedule": map[string]any{"enabled": false, "mode": "cron", "cron": "0 2 * * *", "timezone": "UTC", "upload": false},
+	})
+	if created.StatusCode != http.StatusCreated {
+		body, _ := io.ReadAll(created.Body)
+		t.Fatalf("create source %d %s", created.StatusCode, body)
+	}
+
+	okRun := do(t, client, http.MethodPost, server.URL+"/api/v1/healthchecks/run", session.CSRF, map[string]any{})
+	if okRun.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(okRun.Body)
+		t.Fatalf("run ok %d %s", okRun.StatusCode, body)
+	}
+	var ran struct {
+		Items []struct {
+			Status string `json:"status"`
+		} `json:"items"`
+	}
+	decode(t, okRun, &ran)
+	if len(ran.Items) != 1 || ran.Items[0].Status != "ok" {
+		t.Fatalf("expected one ok check, got %+v", ran.Items)
+	}
+
+	if err := os.Remove(dbFile); err != nil {
+		t.Fatal(err)
+	}
+	failRun := do(t, client, http.MethodPost, server.URL+"/api/v1/healthchecks/run", session.CSRF, map[string]any{})
+	if failRun.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(failRun.Body)
+		t.Fatalf("run fail %d %s", failRun.StatusCode, body)
+	}
+	decode(t, failRun, &ran)
+	if len(ran.Items) != 1 || ran.Items[0].Status != "failed" {
+		t.Fatalf("expected one failed check, got %+v", ran.Items)
+	}
+
+	listed := do(t, client, http.MethodGet, server.URL+"/api/v1/healthchecks?status=failed", "", nil)
+	if listed.StatusCode != http.StatusOK {
+		t.Fatalf("list %d", listed.StatusCode)
+	}
+	var page struct {
+		Items []struct {
+			Status string `json:"status"`
+		} `json:"items"`
+		Total int `json:"total"`
+	}
+	decode(t, listed, &page)
+	if page.Total < 1 || page.Items[0].Status != "failed" {
+		t.Fatalf("failed page %+v", page)
+	}
+
+	summaryRes := do(t, client, http.MethodGet, server.URL+"/api/v1/healthchecks/summary", "", nil)
+	if summaryRes.StatusCode != http.StatusOK {
+		t.Fatalf("summary %d", summaryRes.StatusCode)
+	}
+	var summary struct {
+		Days []struct {
+			OK     int `json:"ok"`
+			Failed int `json:"failed"`
+		} `json:"days"`
+	}
+	decode(t, summaryRes, &summary)
+	if len(summary.Days) != 1 || summary.Days[0].OK < 1 || summary.Days[0].Failed < 1 {
+		t.Fatalf("summary days %+v", summary.Days)
+	}
+}
+
 func newApp(t *testing.T) *app.App {
 	t.Helper()
 	root := t.TempDir()

@@ -13,6 +13,9 @@ Errors use `{"error":{"code":"...","message":"..."}}`.
 | POST | `/auth/unlock` | Checks the administrator password and holds it in memory. Returns `{authenticated, encryption_unlocked}`. |
 | PUT | `/auth/password` | Requires the current password. Clears sessions. Older encrypted backups still need the previous password. |
 | GET | `/dashboard` | Counts, recent jobs, last success, next run, usage. |
+| GET | `/healthchecks?source_id&status&limit&offset` | Page of source connectivity checks. `status` is `ok` or `failed`. |
+| GET | `/healthchecks/summary?source_id` | Daily `ok` and `failed` counts for the last 366 days. |
+| POST | `/healthchecks/run` | Pings every enabled source now and returns the new rows. |
 | GET | `/sources` | `{items:[...]}`. Passwords are never returned. |
 | POST | `/sources` | Creates a source. |
 | GET | `/sources/{id}` | One source. |

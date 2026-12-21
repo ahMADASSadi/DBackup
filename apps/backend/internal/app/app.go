@@ -28,6 +28,7 @@ const Version = "0.1.0"
 type App struct {
 	Handler http.Handler
 	Jobs    *service.Jobs
+	Health  *service.Health
 	DB      *sql.DB
 	Log     *slog.Logger
 }
@@ -111,13 +112,16 @@ func New(cfg config.Config, log *slog.Logger) (*App, error) {
 	}
 	objects := storage.S3{Resolver: security.SystemResolver{}}
 	jobs := service.NewJobs(store, engine, files, objects, cipher, log, cfg.MaxConcurrentBackups, cfg.BackupTimeout, cfg.S3AllowInsecure, vault)
+	catalog := &service.Catalog{
+		Store: store, Engine: engine, Cipher: cipher, Files: files, Objects: objects,
+		AllowInsecure: cfg.S3AllowInsecure, BackupDir: files.Root(), MetaPath: metaPath,
+	}
+	health := &service.Health{Store: store, Catalog: catalog, Log: log}
 	api := &handler.Handler{
-		Auth: auth,
-		Catalog: &service.Catalog{
-			Store: store, Engine: engine, Cipher: cipher, Files: files, Objects: objects,
-			AllowInsecure: cfg.S3AllowInsecure, BackupDir: files.Root(), MetaPath: metaPath,
-		},
-		Jobs: jobs,
+		Auth:         auth,
+		Catalog:      catalog,
+		Jobs:         jobs,
+		HealthChecks: health,
 		Settings: &service.Settings{
 			Store: store, Cipher: cipher, Files: files, Objects: objects,
 			AllowInsecure: cfg.S3AllowInsecure, HardLimit: cfg.MaxConcurrentBackups,
@@ -129,14 +133,20 @@ func New(cfg config.Config, log *slog.Logger) (*App, error) {
 		SecureCookie: cfg.CookieSecure,
 		Trusted:      trusted,
 	}
-	return &App{Handler: middleware.Secure(log, api.Routes()), Jobs: jobs, DB: db, Log: log}, nil
+	return &App{Handler: middleware.Secure(log, api.Routes()), Jobs: jobs, Health: health, DB: db, Log: log}, nil
 }
 
 // Start begins background backup work.
-func (a *App) Start(ctx context.Context) { a.Jobs.Start(ctx) }
+func (a *App) Start(ctx context.Context) {
+	a.Jobs.Start(ctx)
+	a.Health.Start(ctx)
+}
 
 // Stop waits for background work to observe cancellation.
-func (a *App) Stop() { a.Jobs.Stop() }
+func (a *App) Stop() {
+	a.Health.Stop()
+	a.Jobs.Stop()
+}
 
 // Close releases the metadata database.
 func (a *App) Close() error {

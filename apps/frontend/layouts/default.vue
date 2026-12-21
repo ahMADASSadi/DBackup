@@ -96,6 +96,7 @@ const items = [
   { to: '/', label: 'Dashboard' },
   { to: '/sources', label: 'Sources' },
   { to: '/backups', label: 'Backups' },
+  { to: '/healthchecks', label: 'Health checks' },
   { to: '/settings', label: 'Settings' },
 ]
 

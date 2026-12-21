@@ -15,6 +15,7 @@ type Handler struct {
 	Jobs         *service.Jobs
 	Settings     *service.Settings
 	Overview     *service.Overview
+	HealthChecks *service.Health
 	DB           *sql.DB
 	SecureCookie bool
 	Trusted      []*net.IPNet
@@ -30,6 +31,9 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/unlock", h.Unlock)
 	mux.HandleFunc("PUT /api/v1/auth/password", h.Password)
 	mux.HandleFunc("GET /api/v1/dashboard", h.Dashboard)
+	mux.HandleFunc("GET /api/v1/healthchecks", h.ListHealthChecks)
+	mux.HandleFunc("GET /api/v1/healthchecks/summary", h.HealthCheckSummary)
+	mux.HandleFunc("POST /api/v1/healthchecks/run", h.RunHealthChecks)
 	mux.HandleFunc("GET /api/v1/sources", h.ListSources)
 	mux.HandleFunc("POST /api/v1/sources", h.CreateSource)
 	mux.HandleFunc("GET /api/v1/sources/{id}", h.GetSource)
